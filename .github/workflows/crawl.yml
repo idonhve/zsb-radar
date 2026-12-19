@@ -92,6 +92,9 @@ jobs:
         # 邮件发不出去不该拖累站点更新，未推送的会留在库里下次再发
         continue-on-error: true
         env:
+          # 看板里维护的邮件配置（收件人、QQ 邮箱、授权码）靠这个 key 拉取
+          ZSB_MAIL_KEY: ${{ secrets.ZSB_MAIL_KEY }}
+          # 没配 ZSB_MAIL_KEY 时回退到下面这些环境变量
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
           SMTP_PORT: ${{ secrets.SMTP_PORT }}
           SMTP_USER: ${{ secrets.SMTP_USER }}

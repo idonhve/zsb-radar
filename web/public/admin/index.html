@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>访问日志 · 护理专升本雷达</title>
+<link rel="stylesheet" href="../style.css" />
+<link rel="stylesheet" href="./admin.css" />
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="prompt">$</span>
+    <span class="brand-name">访问日志</span>
+    <span class="brand-sub">zsb-radar / admin</span>
+  </div>
+  <div class="stats" id="top-stats"></div>
+</header>
+
+<main class="admin">
+
+  <section id="login-view" class="login-box">
+    <div class="section-label">口令登录</div>
+    <form id="login-form" class="login-form">
+      <input id="password" class="search" type="password" placeholder="输入看板口令" autocomplete="current-password" />
+      <button type="submit" class="page-btn">进入</button>
+    </form>
+    <p class="hint" id="login-msg">看板里有访客 IP，只给管理员看。</p>
+  </section>
+
+  <section id="dash-view" hidden>
+    <div class="toolbar">
+      <div class="range-btns">
+        <button type="button" class="page-btn is-on" data-days="7">近 7 天</button>
+        <button type="button" class="page-btn" data-days="30">近 30 天</button>
+        <button type="button" class="page-btn" data-days="1">今天</button>
+      </div>
+      <button type="button" class="page-btn" id="logout">退出</button>
+    </div>
+
+    <div class="cards" id="cards"></div>
+
+    <div class="section-label">每日访问</div>
+    <div class="bars" id="trend"></div>
+
+    <div class="grid2">
+      <div>
+        <div class="section-label">设备</div>
+        <div id="devices"></div>
+      </div>
+      <div>
+        <div class="section-label">浏览器</div>
+        <div id="browsers"></div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div>
+        <div class="section-label">来源</div>
+        <div id="referrers"></div>
+      </div>
+      <div>
+        <div class="section-label">活跃 IP</div>
+        <div id="top-ips"></div>
+      </div>
+    </div>
+
+    <div class="section-label">访问明细</div>
+    <div class="visit-filters">
+      <input id="visit-day" class="search" type="date" />
+      <input id="visit-q" class="search" placeholder="搜 IP / 页面" />
+      <label class="check"><input type="checkbox" id="with-bots" /> 含爬虫</label>
+      <button type="button" class="page-btn" id="refresh">刷新</button>
+    </div>
+
+    <div class="table-wrap" id="visits"></div>
+
+    <div class="pager" id="visit-pager">
+      <span class="pager-info" id="visit-info"></span>
+      <div class="pager-nav">
+        <button type="button" class="page-btn" id="visit-prev">‹ 上一页</button>
+        <span class="pager-pos" id="visit-pos"></span>
+        <button type="button" class="page-btn" id="visit-next">下一页 ›</button>
+      </div>
+    </div>
+
+    <div class="section-label">邮件推送</div>
+    <div class="mail-box">
+      <div class="mail-head">
+        <label class="check"><input type="checkbox" id="mail-enabled" /> 有新公告时发邮件</label>
+        <span class="hint" id="mail-status"></span>
+      </div>
+
+      <div class="mail-grid">
+        <label class="field">
+          <span>QQ 邮箱</span>
+          <input id="mail-user" class="search" placeholder="123456789@qq.com" autocomplete="off" />
+        </label>
+        <label class="field">
+          <span>授权码</span>
+          <input id="mail-pass" class="search" type="password" placeholder="QQ 邮箱授权码" autocomplete="new-password" />
+        </label>
+      </div>
+      <p class="hint">
+        QQ 邮箱 → 设置 → 账户 → 开启「POP3/SMTP 服务」，把生成的授权码填在这里（不是 QQ 登录密码）。
+      </p>
+
+      <details class="mail-adv">
+        <summary>高级：SMTP 服务器</summary>
+        <div class="mail-grid three">
+          <label class="field"><span>服务器</span><input id="mail-host" class="search" /></label>
+          <label class="field"><span>端口</span><input id="mail-port" class="search" type="number" /></label>
+          <label class="field"><span>发件人名称</span><input id="mail-from-name" class="search" /></label>
+        </div>
+      </details>
+
+      <div class="mail-actions">
+        <button type="button" class="page-btn" id="mail-save">保存</button>
+        <button type="button" class="page-btn" id="mail-test">发送测试邮件</button>
+        <span class="hint" id="mail-msg"></span>
+      </div>
+
+      <div class="section-label sub">收件人</div>
+      <div class="mail-add">
+        <input id="mail-new" class="search" placeholder="收件邮箱，多个逐个添加" autocomplete="off" />
+        <button type="button" class="page-btn" id="mail-add">添加</button>
+      </div>
+      <div id="mail-recipients"></div>
+
+      <details class="mail-adv">
+        <summary>云端自动推送（GitHub Actions）</summary>
+        <p class="hint">
+          把下面这个 key 加到仓库的 Actions secret：<code>ZSB_MAIL_KEY</code>。
+          云端每 30 分钟抓取一次，发现新公告就用这里的配置发信。
+        </p>
+        <div class="mail-key">
+          <code id="mail-key"></code>
+          <button type="button" class="page-btn" id="mail-copy">复制</button>
+        </div>
+      </details>
+    </div>
+  </section>
+
+</main>
+
+<script src="../config.js"></script>
+<script src="./admin.js"></script>
+</body>
+</html>

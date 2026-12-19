@@ -56,9 +56,30 @@ function safeUrl(url) {
   }
 }
 
+/* ─── 访问日志 ─────────────────────────────────────────── */
+
+/** 上报一次访问。没配后端地址就静默跳过，不影响页面使用。 */
+function trackVisit() {
+  const base = (window.ZSB_CONFIG && window.ZSB_CONFIG.workerUrl) || ''
+  if (!base) return
+
+  try {
+    fetch(`${base.replace(/\/$/, '')}/api/visit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: location.pathname, referrer: document.referrer }),
+      keepalive: true,
+    }).catch(() => {})
+  } catch {
+    /* 统计失败不能影响正常浏览 */
+  }
+}
+
 /* ─── 启动 ─────────────────────────────────────────────── */
 
 async function boot() {
+  trackVisit()
+
   try {
     const res = await fetch('./data/index.json', { cache: 'no-cache' })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)

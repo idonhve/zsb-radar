@@ -25,19 +25,26 @@ Node 22 + TypeScript，用 `node:sqlite` 存本地库，不需要额外的数据
 
 ## 邮件推送
 
-需要 SMTP 环境变量，缺任意一项就只打印内容不发信：
+配置放在看板 `/admin` 的「邮件推送」里：QQ 邮箱、授权码、收件人都在网页上维护，
+存在 Cloudflare D1，云端 Actions 和本地脚本读同一份。
 
-```
-SMTP_HOST=smtp.qq.com
-SMTP_PORT=465
-SMTP_USER=you@qq.com
-SMTP_PASS=授权码（不是登录密码）
-MAIL_TO=a@x.com,b@y.com
-MAIL_FROM=可选，默认等于 SMTP_USER
+云端需要在仓库 Actions secret 里加一个 `ZSB_MAIL_KEY`，值就是看板里显示的那串 key：
+
+```bash
+gh secret set ZSB_MAIL_KEY --repo idonhve/zsb-radar   # 粘贴看板里的 key
 ```
 
-QQ / 163 邮箱要在网页端「设置 → 账户」里开启 SMTP 服务并生成授权码；
-Gmail 需要开启两步验证后生成应用专用密码。
+本地想手动发信时，临时用环境变量：
+
+```bash
+ZSB_MAIL_KEY=看板里的key npm run notify
+```
+
+QQ 邮箱要在网页端「设置 → 账户」里开启「POP3/SMTP 服务」，生成授权码（不是登录密码）。
+没有 `ZSB_MAIL_KEY` 时会回退到 `SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASS / MAIL_TO` 环境变量。
+
+邮件内容只有「学校 · 更新日期」，点学校名打开官网原文，底部带雷达入口。
+看板里点「发送测试邮件」会排一封测试信，下一次抓取时发出。
 
 `notify_log` 保证同一条公告、同一次变更只推一次。首次部署务必先跑 `npm run notify -- --seed`，
 否则库里攒的历史公告会一次性全发出去（Actions 里的首次运行会自动处理）。

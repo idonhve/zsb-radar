@@ -1,0 +1,195 @@
+/* 访问日志看板。复用 style.css 里的配色变量与按钮样式，只补布局和表格。 */
+
+.admin {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 22px 22px 70px;
+}
+
+/* ─── 登录 ─────────────────────────────────────────────── */
+
+.login-box {
+  max-width: 440px;
+  margin: 70px auto;
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+  padding: 18px 20px 16px;
+}
+.login-form { display: flex; gap: 8px; }
+.login-form .search { flex: 1; }
+.hint { font-size: 11px; color: var(--text-dim); margin-top: 10px; }
+.hint.err { color: var(--red); }
+
+/* ─── 工具条 ───────────────────────────────────────────── */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.range-btns { display: flex; gap: 6px; }
+.page-btn.is-on { border-color: var(--green); color: var(--green); }
+
+/* ─── 概览卡片 ─────────────────────────────────────────── */
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.card {
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+  padding: 12px 14px;
+}
+.card .k { font-size: 11px; color: var(--text-dim); letter-spacing: 0.5px; }
+.card .v { font-size: 22px; line-height: 1.4; color: var(--text-bright); font-weight: 600; }
+.card .v small { font-size: 11px; color: var(--text-dim); font-weight: 400; margin-left: 4px; }
+
+/* ─── 每日访问条 ───────────────────────────────────────── */
+
+.bars { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
+.bar-row { display: flex; align-items: center; gap: 8px; font-size: 11px; }
+.bar-day { width: 46px; color: var(--text-dim); flex-shrink: 0; }
+.bar-track {
+  flex: 1;
+  height: 13px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  min-width: 40px;
+}
+.bar-fill {
+  height: 100%;
+  background: rgba(74, 222, 128, 0.18);
+  border-right: 1px solid var(--green);
+}
+.bar-val { width: 96px; text-align: right; color: var(--text-dim); flex-shrink: 0; }
+.bar-val b { color: var(--text-bright); font-weight: 600; }
+
+/* ─── 分布表 ───────────────────────────────────────────── */
+
+.grid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.tbl { width: 100%; border-collapse: collapse; font-size: 11px; }
+.tbl th, .tbl td {
+  padding: 5px 7px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.tbl th { color: var(--text-dim); font-weight: 400; letter-spacing: 0.5px; }
+.tbl td.num { color: var(--text-bright); text-align: right; white-space: nowrap; }
+.tbl tr:hover td { background: var(--bg-hover); }
+
+.table-wrap { border: 1px solid var(--border); overflow-x: auto; }
+.table-wrap .tbl th { background: var(--bg-panel); }
+
+.ip { color: var(--amber); white-space: nowrap; }
+.muted { color: var(--text-dim); }
+.ua-cell {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-dim);
+}
+
+/* ─── 明细筛选 ─────────────────────────────────────────── */
+
+.visit-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+.visit-filters .search { width: 160px; }
+.visit-filters .search[type="date"] { width: 150px; }
+
+#visit-pager { border: 1px solid var(--border); border-top: none; }
+#visit-pager[hidden] { display: none; }
+
+/* ─── 邮件推送 ─────────────────────────────────────────── */
+
+.mail-box {
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+  padding: 14px 16px 16px;
+  margin-bottom: 10px;
+}
+
+.mail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.mail-head .hint { margin-top: 0; }
+
+.mail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mail-grid.three { grid-template-columns: 1fr 90px 1fr; }
+
+.field { display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: var(--text-dim); }
+.field .search { width: 100%; }
+
+.mail-adv { margin-top: 12px; }
+.mail-adv summary { cursor: pointer; font-size: 11px; color: var(--text-dim); user-select: none; }
+.mail-adv summary:hover { color: var(--text); }
+.mail-adv[open] summary { margin-bottom: 8px; }
+.mail-adv .hint code { color: var(--amber); }
+
+.mail-actions { display: flex; align-items: center; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+.mail-actions .hint { margin-top: 0; }
+
+.section-label.sub { margin-top: 20px; }
+
+.mail-add { display: flex; gap: 8px; margin-bottom: 8px; }
+.mail-add .search { flex: 1; max-width: 300px; }
+
+.recip-list { border-top: 1px solid var(--border); }
+.recip-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 2px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-bright);
+}
+.recip-row .link-btn { font-size: 11px; color: var(--red); }
+
+.mail-key { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mail-key code {
+  flex: 1;
+  min-width: 180px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  padding: 6px 8px;
+  font-size: 11px;
+  color: var(--amber);
+  word-break: break-all;
+}
+
+/* ─── 响应式 ───────────────────────────────────────────── */
+
+@media (max-width: 900px) {
+  .grid2 { grid-template-columns: 1fr; }
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .admin { padding: 14px 12px 60px; }
+  .cards { grid-template-columns: 1fr; }
+  .login-box { margin: 30px auto; }
+  .mail-grid, .mail-grid.three { grid-template-columns: 1fr; }
+}

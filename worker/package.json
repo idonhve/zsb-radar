@@ -1,0 +1,19 @@
+{
+  "name": "zsb-radar-worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "访问日志后端（Cloudflare Worker + D1）",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "tail": "wrangler tail",
+    "db:init": "wrangler d1 execute zsb-radar --remote --file=migrations/0001_init.sql",
+    "db:mail": "wrangler d1 execute zsb-radar --remote --file=migrations/0002_mail.sql",
+    "db:init:local": "wrangler d1 execute zsb-radar --local --file=migrations/0001_init.sql",
+    "db:mail:local": "wrangler d1 execute zsb-radar --local --file=migrations/0002_mail.sql"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}

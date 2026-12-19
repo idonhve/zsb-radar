@@ -5,17 +5,22 @@ import {
   buildText,
   collectPending,
   readMailConfig,
+  reportSend,
   sendMail,
+  sendTestMail,
   setSourceLabels,
 } from './pipeline/notify.js'
 import { openDb, markNotified } from './store/db.js'
 
 /**
  * 推送未发送的新公告与变更。
- *   npm run notify                 发送邮件（未配置 SMTP 时打印到控制台）
+ *   npm run notify                 发送邮件（未配置时打印到控制台）
  *   npm run notify -- --hours=24   只看最近 24 小时入库的
  *   npm run notify -- --preview    只预览不发送，也不写 notify_log
  *   npm run notify -- --seed       把现有全部标记为已推送，不发邮件（首次部署用）
+ *
+ * 邮件配置优先从看板（Cloudflare D1）读取，需要环境变量 ZSB_MAIL_KEY；
+ * 读不到时回退到 SMTP_* 环境变量。
  */
 const args = process.argv.slice(2)
 const preview = args.includes('--preview')
@@ -23,7 +28,8 @@ const seed = args.includes('--seed')
 const hoursArg = args.find((a) => a.startsWith('--hours='))
 const hours = hoursArg ? Number(hoursArg.split('=')[1]) : 48
 
-setSourceLabels(Object.fromEntries(ENABLED_SOURCES.map((s) => [s.code, s.name])))
+// 邮件里只写学校名，不带栏目
+setSourceLabels(Object.fromEntries(ENABLED_SOURCES.map((s) => [s.code, s.org])))
 
 const db = openDb()
 
@@ -39,13 +45,6 @@ if (seed) {
 
 const payload = collectPending(db, hours)
 
-if (payload.docs.length === 0 && payload.versions.length === 0) {
-  console.log(`最近 ${hours} 小时内没有需要推送的内容。`)
-  process.exit(0)
-}
-
-console.log(`待推送：新增 ${payload.docs.length} 条，变更 ${payload.versions.length} 条`)
-
 if (preview) {
   console.log(`\n主题: ${buildSubject(payload)}\n`)
   console.log(buildText(payload))
@@ -53,15 +52,43 @@ if (preview) {
   process.exit(0)
 }
 
-const config = readMailConfig()
+const config = await readMailConfig()
 
 if (!config) {
-  console.log('\n未配置 SMTP 环境变量，以下内容只打印不发送：\n')
-  console.log(`主题: ${buildSubject(payload)}\n`)
-  console.log(buildText(payload))
-  console.log('\n配置方式见 crawler/README.md 的「邮件推送」一节。')
+  console.log('\n没有可用的邮件配置（看板里没开、没填完整，或没配 SMTP 环境变量）。')
+  if (payload.docs.length || payload.versions.length) {
+    console.log(`待推送：新增 ${payload.docs.length} 条，变更 ${payload.versions.length} 条，以下只打印不发送：\n`)
+    console.log(buildText(payload))
+  }
+  console.log('\n配置方式：打开看板的「邮件推送」填 QQ 邮箱和授权码。')
   process.exit(0)
 }
 
-await sendMail(db, config, payload)
-console.log(`已发送到 ${config.to.join(', ')}`)
+if (config.testRequested) {
+  console.log(`看板请求了测试邮件，发送到 ${config.to.join(', ')}`)
+  try {
+    await sendTestMail(config)
+    await reportSend(config, { test: true, count: 0 })
+    console.log('测试邮件已发送。')
+  } catch (err) {
+    await reportSend(config, { test: true, error: (err as Error).message })
+    console.error(`测试邮件发送失败：${(err as Error).message}`)
+    process.exit(1)
+  }
+}
+
+if (payload.docs.length === 0 && payload.versions.length === 0) {
+  console.log(`最近 ${hours} 小时内没有需要推送的内容。`)
+  process.exit(0)
+}
+
+console.log(`待推送：新增 ${payload.docs.length} 条，变更 ${payload.versions.length} 条`)
+
+try {
+  await sendMail(db, config, payload)
+  await reportSend(config, { count: payload.docs.length + payload.versions.length })
+  console.log(`已发送到 ${config.to.join(', ')}`)
+} catch (err) {
+  await reportSend(config, { error: (err as Error).message })
+  throw err
+}
