@@ -1,4 +1,5 @@
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
 import { ENABLED_SOURCES } from './config/sources.js'
 import { ownershipOf } from './config/schools.js'
@@ -13,7 +14,8 @@ import { openDb, syncSourceOwnership } from './store/db.js'
  *   web/public/data/index.json     列表（无正文，带摘要）
  *   web/public/data/docs/{id}.json 单条详情（完整正文 + 附件 + 变更记录）
  */
-const OUT_ROOT = resolve(process.cwd(), '..', 'web', 'public', 'data')
+const WEB_ROOT = resolve(process.cwd(), '..', 'web', 'public')
+const OUT_ROOT = resolve(WEB_ROOT, 'data')
 const DATA_DIR = resolve(OUT_ROOT, 'docs')
 
 const SUMMARY_LEN = 180
@@ -159,6 +161,32 @@ writeFileSync(
   ),
 )
 
+/**
+ * 给页面里的 css/js 带上内容哈希。
+ * GitHub Pages 对静态资源缓存 10 分钟，不带版本号时会出现
+ * 「HTML 已经是新的、脚本还是旧的」，筛选之类的交互就会失灵。
+ */
+function stampAssets(): string {
+  const assets = ['style.css', 'app.js', 'admin/admin.css', 'admin/admin.js']
+  const hash = createHash('sha256')
+  for (const file of assets) hash.update(readFileSync(resolve(WEB_ROOT, file)))
+  const version = hash.digest('hex').slice(0, 8)
+
+  for (const page of ['index.html', 'admin/index.html']) {
+    const path = resolve(WEB_ROOT, page)
+    const html = readFileSync(path, 'utf8')
+    const next = html.replace(
+      /(href|src)="([^"]+\.(?:css|js))(?:\?v=[^"]*)?"/g,
+      (_m, attr, url) => `${attr}="${url}?v=${version}"`,
+    )
+    if (next !== html) writeFileSync(path, next)
+  }
+  return version
+}
+
+const assetVersion = stampAssets()
+
 console.log(`已导出 ${index.length} 条公告到 ${OUT_ROOT}`)
 console.log(`  列表 index.json`)
 console.log(`  详情 docs/*.json 共 ${index.length} 个文件`)
+console.log(`  静态资源版本 ${assetVersion}`)
