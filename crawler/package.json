@@ -1,0 +1,31 @@
+{
+  "name": "zsb-radar-crawler",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "广东省护理专升本官方信息监听爬虫",
+  "scripts": {
+    "migrate": "tsx src/store/migrate.ts",
+    "crawl": "tsx src/index.ts",
+    "attachments": "tsx src/download-att.ts",
+    "prune": "tsx src/prune.ts",
+    "check:sources": "tsx src/check-sources.ts",
+    "notify": "tsx src/notify.ts",
+    "export": "tsx src/export.ts",
+    "backfill": "tsx src/backfill.ts",
+    "probe": "tsx src/probe.ts",
+    "inspect": "tsx src/inspect.ts",
+    "test:change": "tsx src/test-change.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "cheerio": "^1.0.0",
+    "nodemailer": "^10.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/nodemailer": "^8.0.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

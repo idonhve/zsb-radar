@@ -1,0 +1,11 @@
+node_modules/
+dist/
+
+# 数据库、镜像的附件、导出结果都是生成物，不进代码仓库
+crawler/data/
+web/public/data/
+
+.env
+*.log
+.DS_Store
+Thumbs.db

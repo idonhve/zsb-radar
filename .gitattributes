@@ -1,0 +1,6 @@
+# 仓库里统一用 LF。Windows 上默认 CRLF，会让 Actions 里的多行 shell 脚本报错。
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.pdf binary
+*.ico binary
