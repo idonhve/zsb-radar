@@ -11,9 +11,11 @@
 
 <header class="topbar">
   <div class="brand">
-    <span class="prompt">&gt;</span>
-    <span class="brand-name">护理专升本雷达</span>
-    <span class="brand-sub">广东省 · 官方源监听</span>
+    <span class="prompt">护</span>
+    <div class="brand-text">
+      <span class="brand-name">护理专升本雷达</span>
+      <span class="brand-sub">广东省 · 官方源监听</span>
+    </div>
   </div>
   <div class="stats" id="stats"></div>
 </header>
@@ -44,8 +46,11 @@
 
   <section class="list-pane">
     <div class="list-head">
-      <span id="result-count">—</span>
-      <button class="link-btn" id="toggle-sort">时间 ↓</button>
+      <div>
+        <span class="list-title">公告</span>
+        <span id="result-count" class="list-count">—</span>
+      </div>
+      <button type="button" class="link-btn" id="toggle-sort">时间 ↓</button>
     </div>
     <div id="doc-list" class="doc-list">
       <div class="loading">加载中…</div>
@@ -62,11 +67,9 @@
 
   <aside class="detail-pane" id="detail-pane">
     <div class="detail-empty">
-      <div class="ascii">┌─────────────┐
-│  选择一条    │
-│  公告查看    │
-└─────────────┘</div>
-      <p>正文、附件与变更记录会显示在这里。</p>
+      <div class="empty-mark">◎</div>
+      <p>选择一条公告</p>
+      <span>正文、附件与变更记录会显示在这里</span>
     </div>
   </aside>
 

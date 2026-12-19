@@ -123,7 +123,7 @@ function renderStats() {
     ['公告', total],
     ['院校', colleges],
     ['附件', attachments],
-    ['更新', fmtTime(state.index.generatedAt)],
+    ['更新', fmtTime(state.index.generatedAt).slice(5, 16)],
   ]
   for (const [label, value] of pairs) {
     const span = el('span', null, `${label} `)
