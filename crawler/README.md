@@ -12,6 +12,7 @@ Node 22 + TypeScript，用 `node:sqlite` 存本地库，不需要额外的数据
 | `npm run attachments` | 下载待处理附件（`--dry-run` 只演练，`--limit=50` 限量，`--retry-failed` 把失败的重排） |
 | `npm run notify` | 推送未发过的新公告与变更（`--preview` 只预览、`--seed` 全部标记已读） |
 | `npm run export` | 导出静态 JSON 到 `../web/public/data` |
+| `npm run db:checkpoint` | 把 WAL 合并回 `data/zsb.db`，复制/共享数据库前跑一次 |
 | `npm run prune` | 按当前过滤规则列出应清理的历史条目（`--apply` 执行删除） |
 | `npm run check:sources` | 逐个探活信息源，检查列表解析是否正常 |
 | `npm run inspect -- 30` | 查看最近 30 条入库结果（`--body` 带正文、`--att` 只看附件） |

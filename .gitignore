@@ -9,3 +9,6 @@ web/public/data/
 *.log
 .DS_Store
 Thumbs.db
+
+# 本机保存的 GitHub token，绝不进仓库
+.local/

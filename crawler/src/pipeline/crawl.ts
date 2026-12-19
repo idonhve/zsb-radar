@@ -102,7 +102,16 @@ export async function crawlSource(
     page++
     stats.pages++
 
-    const listPage = await adapter.fetchListPage(source, url)
+    let listPage
+    try {
+      listPage = await adapter.fetchListPage(source, url)
+    } catch (err) {
+      // 翻到后面某一页挂了（站点删了旧栏目、分页链接失效），不该让整个源报错，
+      // 前面几页已经入库的照常保留。第一页就挂才是源真的不可用。
+      if (page === 1) throw err
+      console.warn(`  ! 第 ${page} 页取不到，停止翻页：${(err as Error).message}`)
+      break
+    }
 
     for (const item of listPage.items) {
       stats.listed++

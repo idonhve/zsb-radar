@@ -12,6 +12,7 @@
     "check:sources": "tsx src/check-sources.ts",
     "notify": "tsx src/notify.ts",
     "export": "tsx src/export.ts",
+    "db:checkpoint": "tsx src/store/checkpoint.ts",
     "backfill": "tsx src/backfill.ts",
     "backfill:all": "tsx src/backfill.ts --all",
     "probe": "tsx src/probe.ts",

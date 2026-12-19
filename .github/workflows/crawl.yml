@@ -40,15 +40,20 @@ jobs:
           cache: npm
           cache-dependency-path: crawler/package-lock.json
 
-      # SQLite 文件没法进 git（二进制、每次都在变），用 Actions 缓存承载。
-      # key 带 run_id 保证每次都能写入新缓存，restore-keys 负责取回最近一份。
-      - name: 恢复数据库
-        uses: actions/cache/restore@v4
-        with:
-          path: crawler/data
-          key: zsb-db-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: |
-            zsb-db-
+      # 数据库放在 state 分支里，云端和本地一键脚本共用同一份历史。
+      # 这样「云端抓得到的」和「只有国内网络抓得到的」能拼到一起，
+      # 换台电脑跑也不会从零开始、不会重复收录。
+      - name: 恢复共享数据库
+        run: |
+          set -euo pipefail
+          if git ls-remote --exit-code --heads origin state > /dev/null 2>&1; then
+            git fetch --no-tags origin state
+            git restore --source=origin/state --worktree -- crawler/data/zsb.db
+            rm -f crawler/data/zsb.db-wal crawler/data/zsb.db-shm
+            echo "已恢复 state 分支 $(git rev-parse --short origin/state)"
+          else
+            echo "state 分支还不存在，本次从空库开始"
+          fi
 
       - name: 判断是否首次运行
         id: state
@@ -104,12 +109,23 @@ jobs:
         working-directory: crawler
         run: npm run export
 
-      - name: 保存数据库
-        if: always()
-        uses: actions/cache/save@v4
-        with:
-          path: crawler/data
-          key: zsb-db-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: 保存共享数据库
+        run: |
+          set -euo pipefail
+          # WAL 里的改动要先并回主库，否则拷出来的 zsb.db 缺最后一次写入
+          (cd crawler && npm run db:checkpoint)
+          mkdir -p "$RUNNER_TEMP/state/crawler/data"
+          cp crawler/data/zsb.db "$RUNNER_TEMP/state/crawler/data/zsb.db"
+          cd "$RUNNER_TEMP/state"
+          git init -q
+          git checkout -q -b state
+          git add -A
+          git -c user.name="zsb-radar-bot" \
+              -c user.email="zsb-radar-bot@users.noreply.github.com" \
+              commit -q -m "state: $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+          git push -f \
+            "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" \
+            state:state
 
       # 站点内容单独推到 site 分支，由 GitHub Pages 托管。
       # 用 force push + 单次提交，历史不会随抓取次数膨胀。
