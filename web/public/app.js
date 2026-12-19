@@ -12,8 +12,12 @@ const state = {
   onlyChange: false,
   onlyAttach: false,
   sort: 'desc',
+  page: 1,
   selectedId: null,
 }
+
+/** 一页 20 条：再多了列表要一直滚，少了翻页太勤 */
+const PAGE_SIZE = 20
 
 const detailCache = new Map()
 
@@ -120,6 +124,7 @@ function renderSources() {
       if (cb.checked) state.activeOrgs.add(o.org)
       else state.activeOrgs.delete(o.org)
       label.classList.toggle('is-on', cb.checked)
+      state.page = 1
       renderList()
     })
     label.classList.toggle('is-on', cb.checked)
@@ -157,17 +162,23 @@ function renderList() {
     return state.sort === 'desc' ? bv.localeCompare(av) : av.localeCompare(bv)
   })
 
-  $('#result-count').textContent = `${list.length} / ${state.docs.length} 条`
+  const total = list.length
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
+  if (state.page > pages) state.page = pages
+
+  $('#result-count').textContent = `${total} / ${state.docs.length} 条`
 
   const box = $('#doc-list')
   box.replaceChildren()
 
-  if (list.length === 0) {
+  if (total === 0) {
     box.appendChild(el('div', 'empty', '没有符合条件的公告。'))
+    renderPager(0, 1)
     return
   }
 
-  for (const d of list) {
+  const start = (state.page - 1) * PAGE_SIZE
+  for (const d of list.slice(start, start + PAGE_SIZE)) {
     const item = document.createElement('button')
     item.type = 'button'
     item.className = 'doc-item'
@@ -193,6 +204,34 @@ function renderList() {
     item.addEventListener('click', () => selectDoc(d.id))
     box.appendChild(item)
   }
+
+  renderPager(total, pages)
+}
+
+function renderPager(total, pages) {
+  const bar = $('#pager')
+  bar.hidden = total === 0
+  if (total === 0) return
+
+  const start = (state.page - 1) * PAGE_SIZE + 1
+  const end = Math.min(state.page * PAGE_SIZE, total)
+  $('#pager-info').textContent = `第 ${start}–${end} 条`
+
+  const pos = $('#pager-pos')
+  pos.replaceChildren(
+    document.createTextNode('第 '),
+    el('b', null, String(state.page)),
+    document.createTextNode(` / ${pages} 页`),
+  )
+
+  $('#page-prev').disabled = state.page <= 1
+  $('#page-next').disabled = state.page >= pages
+}
+
+function goPage(next) {
+  state.page = next
+  renderList()
+  $('#doc-list').scrollTop = 0
 }
 
 /* ─── 详情 ─────────────────────────────────────────────── */
@@ -318,35 +357,44 @@ function bindControls() {
     clearTimeout(timer)
     timer = setTimeout(() => {
       state.keyword = e.target.value
+      state.page = 1
       renderList()
     }, 160)
   })
 
   $('#only-nursing').addEventListener('change', (e) => {
     state.onlyNursing = e.target.checked
+    state.page = 1
     renderList()
   })
   $('#only-change').addEventListener('change', (e) => {
     state.onlyChange = e.target.checked
+    state.page = 1
     renderList()
   })
   $('#only-attach').addEventListener('change', (e) => {
     state.onlyAttach = e.target.checked
+    state.page = 1
     renderList()
   })
 
   $('#toggle-sort').addEventListener('click', (e) => {
     state.sort = state.sort === 'desc' ? 'asc' : 'desc'
     e.target.textContent = state.sort === 'desc' ? '时间 ↓' : '时间 ↑'
+    state.page = 1
     renderList()
   })
 
   $('#reset-sources').addEventListener('click', () => {
     const allOn = state.activeOrgs.size === state.orgs.length
     state.activeOrgs = new Set(allOn ? [] : state.orgs.map((o) => o.org))
+    state.page = 1
     renderSources()
     renderList()
   })
+
+  $('#page-prev').addEventListener('click', () => goPage(state.page - 1))
+  $('#page-next').addEventListener('click', () => goPage(state.page + 1))
 }
 
 boot()

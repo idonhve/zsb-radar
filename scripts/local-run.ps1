@@ -74,12 +74,18 @@ function Push-Branch([string]$Branch, [string]$TempDir, [string]$Token, [string]
           -c user.email='zsb-radar-bot@users.noreply.github.com' `
           commit -q -m "$Branch`: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')" | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "提交 $Branch 失败" }
-    $out = & git push -f "https://x-access-token:$Token@github.com/$Slug.git" "${Branch}:${Branch}" 2>&1 | Out-String
-    $code = $LASTEXITCODE
-    if ($code -ne 0) {
-      $masked = $out -replace [regex]::Escape($Token), '***'
-      throw "推送 $Branch 失败：$masked"
+    $out = $null
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+      $out = & git push -f "https://x-access-token:$Token@github.com/$Slug.git" "${Branch}:${Branch}" 2>&1 | Out-String
+      if ($LASTEXITCODE -eq 0) { return $true }
+      # 国内到 GitHub 的连接时不时被重置，重试几次比直接报错有用
+      if ($attempt -lt 3) {
+        Write-Note "推送 $Branch 中断，3 秒后重试（$attempt/3）"
+        Start-Sleep -Seconds 3
+      }
     }
+    $masked = $out -replace [regex]::Escape($Token), '***'
+    throw "推送 $Branch 失败：$masked"
   } finally {
     Pop-Location
   }
@@ -244,7 +250,7 @@ if ($NoPush) {
   New-Item -ItemType Directory -Path $siteTmp -Force | Out-Null
   Copy-Item (Join-Path $SiteDir '*') $siteTmp -Recurse -Force
   New-Item -ItemType File -Path (Join-Path $siteTmp '.nojekyll') -Force | Out-Null
-  Push-Branch 'site' $siteTmp $token $slug
+  Push-Branch 'site' $siteTmp $token $slug | Out-Null
   Remove-Item $siteTmp -Recurse -Force -ErrorAction SilentlyContinue
   Write-Detail "已推送到 site 分支"
 
@@ -262,9 +268,15 @@ if ($NoPush) {
     Remove-Item $stateTmp -Recurse -Force -ErrorAction SilentlyContinue
     New-Item -ItemType Directory -Path (Join-Path $stateTmp 'crawler\data') -Force | Out-Null
     Copy-Item $DbPath (Join-Path $stateTmp 'crawler\data\zsb.db') -Force
-    Push-Branch 'state' $stateTmp $token $slug
+    try {
+      Push-Branch 'state' $stateTmp $token $slug | Out-Null
+      Write-Detail '共享数据库已更新'
+    } catch {
+      # 站点已经发出去了，库没同步不算失败：下次运行会检测到本地库更新、自动补推
+      Write-Note "共享数据库没推上去：$($_.Exception.Message)"
+      Write-Note '站点已更新，下次运行会自动补推共享库。'
+    }
     Remove-Item $stateTmp -Recurse -Force -ErrorAction SilentlyContinue
-    Write-Detail '共享数据库已更新'
   }
 }
 
