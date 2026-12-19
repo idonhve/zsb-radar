@@ -13,6 +13,7 @@
     "notify": "tsx src/notify.ts",
     "export": "tsx src/export.ts",
     "backfill": "tsx src/backfill.ts",
+    "backfill:all": "tsx src/backfill.ts --all",
     "probe": "tsx src/probe.ts",
     "inspect": "tsx src/inspect.ts",
     "test:change": "tsx src/test-change.ts",
