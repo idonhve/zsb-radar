@@ -64,10 +64,11 @@ jobs:
         run: npm ci
 
       # 云端空库只能拿到各栏目第一页，历史条数要靠翻页回补。
-      # 只跑一次就够，之后的增量抓取会接上。
+      # 部分院校站点在境外访问不通，回补失败不该阻塞发布。
       - name: 历史回补
         if: inputs.backfill == true
         working-directory: crawler
+        continue-on-error: true
         run: npm run backfill:all -- 8
 
       - name: 抓取公告
