@@ -11,6 +11,10 @@ on:
         description: 把现有公告全部标记为已推送（不发邮件），用于重置或首次部署
         type: boolean
         default: false
+      backfill:
+        description: 全量翻页补齐历史公告，首次部署或漏抓时用，耗时较长
+        type: boolean
+        default: false
 
 # 同一时间只允许一个抓取任务，避免两个进程同时写数据库
 concurrency:
@@ -26,7 +30,7 @@ env:
 jobs:
   crawl:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -58,6 +62,13 @@ jobs:
       - name: 安装依赖
         working-directory: crawler
         run: npm ci
+
+      # 云端空库只能拿到各栏目第一页，历史条数要靠翻页回补。
+      # 只跑一次就够，之后的增量抓取会接上。
+      - name: 历史回补
+        if: inputs.backfill == true
+        working-directory: crawler
+        run: npm run backfill:all -- 8
 
       - name: 抓取公告
         working-directory: crawler
