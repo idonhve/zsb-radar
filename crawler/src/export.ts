@@ -41,7 +41,9 @@ const docs = db
   )
   .all() as unknown as DocRow[]
 
-const orgOf = new Map(ENABLED_SOURCES.map((s) => [s.code, { org: s.org, name: s.name, orgType: s.orgType }]))
+const orgOf = new Map(
+  ENABLED_SOURCES.map((s) => [s.code, { org: s.org, name: s.name, orgType: s.orgType, ownership: s.ownership }]),
+)
 
 const attStmt = db.prepare(
   `SELECT name, ext, remote_url, size_bytes, download_status, sha256
@@ -84,6 +86,7 @@ const index = docs.map((d) => {
       sourceCode: d.source_code,
       org: org?.org ?? d.source_code,
       sourceName: org?.name ?? d.source_code,
+      ownership: org?.ownership ?? null,
       isNursing: d.is_nursing === 1,
       attachments: attachments.map((a) => ({
         name: a.name,
@@ -106,6 +109,7 @@ const index = docs.map((d) => {
     sourceCode: d.source_code,
     org: org?.org ?? d.source_code,
     orgType: org?.orgType ?? 'college',
+    ownership: org?.ownership ?? null,
     isNursing: d.is_nursing === 1,
     bodySource: d.body_source,
     bodyLength: body.length,
@@ -135,6 +139,7 @@ writeFileSync(
           name: s.name,
           org: s.org,
           orgType: s.orgType,
+          ownership: s.ownership ?? null,
           listUrl: s.listUrl,
           lastOkAt: row?.last_ok_at ?? null,
           lastError: row?.last_error ?? null,

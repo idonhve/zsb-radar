@@ -366,6 +366,8 @@ a:hover { text-decoration: underline; text-underline-offset: 2px; }
 .tag.external { border-color: var(--amber-line); background: var(--amber-soft); color: var(--amber); }
 .tag.attach { border-color: var(--blue-line); background: var(--blue-soft); color: var(--blue); }
 .tag.change { border-color: var(--red-line); background: var(--red-soft); color: var(--red); }
+.tag.public { border-color: var(--green); background: var(--green); color: #fff; }
+.tag.private { border-color: var(--line-strong); background: var(--paper-deep); color: var(--ink-2); }
 
 /* ─── 分页 ─────────────────────────────────────────────── */
 
@@ -477,6 +479,8 @@ a:hover { text-decoration: underline; text-underline-offset: 2px; }
 }
 .detail-meta > a { color: var(--green); border-color: var(--green-line); }
 .detail-meta > a:hover { background: var(--green-soft); text-decoration: none; }
+.detail-meta > .own.public { color: var(--green); border-color: var(--green-line); background: var(--green-soft); }
+.detail-meta > .own.private { color: var(--ink-2); border-color: var(--line-strong); background: var(--paper-deep); }
 
 .section-label {
   font-size: 10.5px;

@@ -11,6 +11,7 @@ const state = {
   onlyNursing: false,
   onlyChange: false,
   onlyAttach: false,
+  ownership: new Set(['public', 'private']),
   sort: 'desc',
   page: 1,
   selectedId: null,
@@ -164,6 +165,8 @@ function filteredDocs() {
 
   return state.docs.filter((d) => {
     if (!state.activeOrgs.has(d.org)) return false
+    // 省考试院不属于任何办学性质，不受这一项筛选影响
+    if (d.ownership && !state.ownership.has(d.ownership)) return false
     if (state.onlyNursing && !d.isNursing) return false
     if (state.onlyChange && d.changeCount === 0) return false
     if (state.onlyAttach && d.attachments.length === 0) return false
@@ -214,6 +217,9 @@ function renderList() {
     item.appendChild(el('div', 'doc-title', d.title))
 
     const tags = el('div', 'doc-tags')
+    if (d.ownership) {
+      tags.appendChild(el('span', `tag ${d.ownership}`, d.ownership === 'public' ? '公办' : '民办'))
+    }
     if (d.isNursing) tags.appendChild(el('span', 'tag nursing', '护理'))
     if (d.bodySource === 'external') tags.appendChild(el('span', 'tag external', '正文在公众号'))
     if (d.attachments.length) {
@@ -295,6 +301,9 @@ function renderDetail(pane, doc) {
   const meta = el('div', 'detail-meta')
   meta.appendChild(el('span', null, doc.publishedAt || '无日期'))
   meta.appendChild(el('span', null, doc.sourceName || doc.org))
+  if (doc.ownership) {
+    meta.appendChild(el('span', `own ${doc.ownership}`, doc.ownership === 'public' ? '公办' : '民办'))
+  }
 
   const url = safeUrl(doc.externalUrl || doc.url)
   if (url) {
@@ -398,6 +407,15 @@ function bindControls() {
     state.page = 1
     renderList()
   })
+
+  for (const input of document.querySelectorAll('#own-filter input')) {
+    input.addEventListener('change', () => {
+      if (input.checked) state.ownership.add(input.dataset.own)
+      else state.ownership.delete(input.dataset.own)
+      state.page = 1
+      renderList()
+    })
+  }
 
   $('#toggle-sort').addEventListener('click', (e) => {
     state.sort = state.sort === 'desc' ? 'asc' : 'desc'
