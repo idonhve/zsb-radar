@@ -1,0 +1,119 @@
+name: 抓取与发布
+
+# 每 30 分钟跑一次。GitHub 的定时任务在整点前后可能延迟几分钟，
+# 对公告监听来说完全够用。
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: 把现有公告全部标记为已推送（不发邮件），用于重置或首次部署
+        type: boolean
+        default: false
+
+# 同一时间只允许一个抓取任务，避免两个进程同时写数据库
+concurrency:
+  group: crawl
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  TZ: Asia/Shanghai
+
+jobs:
+  crawl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: crawler/package-lock.json
+
+      # SQLite 文件没法进 git（二进制、每次都在变），用 Actions 缓存承载。
+      # key 带 run_id 保证每次都能写入新缓存，restore-keys 负责取回最近一份。
+      - name: 恢复数据库
+        uses: actions/cache/restore@v4
+        with:
+          path: crawler/data
+          key: zsb-db-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            zsb-db-
+
+      - name: 判断是否首次运行
+        id: state
+        run: |
+          if [ -f crawler/data/zsb.db ]; then
+            echo "first_run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "first_run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 安装依赖
+        working-directory: crawler
+        run: npm ci
+
+      - name: 抓取公告
+        working-directory: crawler
+        run: npm run crawl
+
+      - name: 下载附件
+        working-directory: crawler
+        run: npm run attachments
+
+      # 首次部署时库里是空的，抓完会一次涌入几十条历史公告。
+      # 这时候只标记已读不发信，否则用户会收到一封几十条的邮件。
+      - name: 邮件推送
+        if: steps.state.outputs.first_run != 'true' && inputs.seed != true
+        working-directory: crawler
+        # 邮件发不出去不该拖累站点更新，未推送的会留在库里下次再发
+        continue-on-error: true
+        env:
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+          MAIL_FROM: ${{ secrets.MAIL_FROM }}
+        run: npm run notify
+
+      - name: 首次运行标记已读
+        if: steps.state.outputs.first_run == 'true' || inputs.seed == true
+        working-directory: crawler
+        run: npm run notify -- --seed
+
+      - name: 导出静态数据
+        working-directory: crawler
+        run: npm run export
+
+      - name: 保存数据库
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: crawler/data
+          key: zsb-db-${{ github.run_id }}-${{ github.run_attempt }}
+
+      # 站点内容单独推到 site 分支，由 GitHub Pages 托管。
+      # 用 force push + 单次提交，历史不会随抓取次数膨胀。
+      - name: 发布站点
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/site"
+          cp -r web/public/. "$RUNNER_TEMP/site/"
+          touch "$RUNNER_TEMP/site/.nojekyll"
+          cd "$RUNNER_TEMP/site"
+          git init -q
+          git checkout -q -b site
+          git add -A
+          git -c user.name="zsb-radar-bot" \
+              -c user.email="zsb-radar-bot@users.noreply.github.com" \
+              commit -q -m "site: $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+          git push -f \
+            "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" \
+            site:site
