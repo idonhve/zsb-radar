@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { getAdapter } from '../adapters/index.js'
 import type { Detail, ListItem, SourceConfig } from '../adapters/types.js'
 import { normalizeBody, normalizeTitle, parseDate, sha256 } from '../lib/text.js'
+import { ownershipOf } from '../config/schools.js'
 import {
   appendAlternateUrl,
   findByDedupeKey,
@@ -10,6 +11,7 @@ import {
   insertVersion,
   markDetailChecked,
   recordSourceRun,
+  syncSourceOwnership,
   touchSource,
   updateDocumentContent,
   upsertAttachments,
@@ -94,6 +96,13 @@ export async function crawlSource(
   }
 
   touchSource(db, source.code, source.name, source.org, source.orgType, source.listUrl)
+
+  // 办学性质只看院校名单：名单改了，这个源的历史公告也会在本次抓取里跟着更新
+  const ownership = ownershipOf(source.org)
+  if (source.orgType === 'college' && !ownership) {
+    console.warn(`  ! ${source.org} 还没登记到 config/schools.ts，公告会没有公办/民办标签`)
+  }
+  syncSourceOwnership(db, source.code, ownership)
 
   let url: string | null = source.listUrl
   let page = 0
@@ -194,6 +203,7 @@ export async function crawlSource(
           isNursing: isNursingRelevant(source, detail.title || item.title, bodyText),
           bodySource: detail.externalUrl ? 'external' : 'html',
           externalUrl: detail.externalUrl ?? null,
+          ownership,
         })
 
         const inserted = findByUrlHash(db, urlHash)

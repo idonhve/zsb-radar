@@ -31,7 +31,8 @@ CREATE TABLE IF NOT EXISTS documents (
   is_nursing        INTEGER NOT NULL DEFAULT 0,
   detail_checked_at TEXT,
   body_source       TEXT NOT NULL DEFAULT 'html',
-  external_url      TEXT
+  external_url      TEXT,
+  ownership         TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_doc_published ON documents(published_at DESC);
 CREATE INDEX IF NOT EXISTS idx_doc_source ON documents(source_code);
@@ -91,6 +92,7 @@ export interface DocumentRow {
   detail_checked_at: string | null
   body_source: string
   external_url: string | null
+  ownership: string | null
 }
 
 const DB_PATH = resolve(process.cwd(), 'data', 'zsb.db')
@@ -104,6 +106,7 @@ export function openDb(path = DB_PATH): DatabaseSync {
   ensureColumn(db, 'attachments', 'error_text', 'TEXT')
   ensureColumn(db, 'documents', 'body_source', "TEXT NOT NULL DEFAULT 'html'")
   ensureColumn(db, 'documents', 'external_url', 'TEXT')
+  ensureColumn(db, 'documents', 'ownership', 'TEXT')
   return db
 }
 
@@ -140,6 +143,7 @@ export interface InsertDocumentInput {
   isNursing: boolean
   bodySource: 'html' | 'external'
   externalUrl: string | null
+  ownership: string | null
 }
 
 export function insertDocument(db: DatabaseSync, input: InsertDocumentInput): number {
@@ -149,8 +153,8 @@ export function insertDocument(db: DatabaseSync, input: InsertDocumentInput): nu
       `INSERT INTO documents
        (source_code, url, url_hash, all_urls, title, title_key, published_at, fetched_at,
         body_text, body_hash, attach_hash, dedupe_key, is_nursing, detail_checked_at,
-        body_source, external_url)
-       VALUES (?, ?, ?, '[]', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        body_source, external_url, ownership)
+       VALUES (?, ?, ?, '[]', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       input.sourceCode,
@@ -168,8 +172,24 @@ export function insertDocument(db: DatabaseSync, input: InsertDocumentInput): nu
       now,
       input.bodySource,
       input.externalUrl,
+      input.ownership,
     )
   return Number(res.lastInsertRowid)
+}
+
+/**
+ * 按院校名单刷新某个信息源下全部公告的办学性质。
+ * 每次抓取都会跑一遍，名单调整后历史公告的标签也会跟着变。
+ */
+export function syncSourceOwnership(
+  db: DatabaseSync,
+  sourceCode: string,
+  ownership: string | null,
+): number {
+  const res = db
+    .prepare('UPDATE documents SET ownership = ? WHERE source_code = ? AND ownership IS NOT ?')
+    .run(ownership, sourceCode, ownership)
+  return Number(res.changes)
 }
 
 export function updateDocumentContent(

@@ -9,8 +9,6 @@ export interface SourceConfig {
   org: string
   /** province = 省考试院，college = 招生院校 */
   orgType: 'province' | 'college'
-  /** 办学性质：公办 / 民办。省考试院不是学校，留空 */
-  ownership?: 'public' | 'private'
   /** 列表页入口 */
   listUrl: string
   template: TemplateName

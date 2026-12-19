@@ -60,6 +60,9 @@ QQ 邮箱要在网页端「设置 → 账户」里开启「POP3/SMTP 服务」�
   `external` 站点开了图形验证码只能去官网下载、`gone` 原件已被站点删除（404 / 域名停用）、
   `failed` 真正的下载故障。前三种都算正常，`failed` 才需要看。
 - **限速**：同一域名请求间隔由 `lib/http.ts` 控制，失败自动重试。
+- **办学性质**：公办 / 民办只认 `src/config/schools.ts` 里的院校名单，抓取时按校名写回
+  `documents.ownership`，历史公告也会在每轮抓取时跟着更新。新增院校时把校名加到
+  `PUBLIC_COLLEGES` 或 `PRIVATE_COLLEGES` 即可；漏登记的院校抓取时会打警告。
 
 ## 适配器
 

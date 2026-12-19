@@ -1,7 +1,8 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { ENABLED_SOURCES } from './config/sources.js'
-import { openDb } from './store/db.js'
+import { ownershipOf } from './config/schools.js'
+import { openDb, syncSourceOwnership } from './store/db.js'
 
 /**
  * 把数据库导出成静态 JSON，供前端直接读取。
@@ -19,6 +20,11 @@ const SUMMARY_LEN = 180
 
 const db = openDb()
 
+// 导出前先按院校名单校正一遍标签，避免名单改过、但还没抓取时数据不一致
+for (const s of ENABLED_SOURCES) {
+  syncSourceOwnership(db, s.code, ownershipOf(s.org))
+}
+
 interface DocRow {
   id: number
   source_code: string
@@ -30,19 +36,20 @@ interface DocRow {
   body_source: string
   external_url: string | null
   all_urls: string
+  ownership: string | null
 }
 
 const docs = db
   .prepare(
     `SELECT id, source_code, title, url, published_at, body_text, is_nursing,
-            body_source, external_url, all_urls
+            body_source, external_url, all_urls, ownership
      FROM documents
      ORDER BY published_at DESC, id DESC`,
   )
   .all() as unknown as DocRow[]
 
 const orgOf = new Map(
-  ENABLED_SOURCES.map((s) => [s.code, { org: s.org, name: s.name, orgType: s.orgType, ownership: s.ownership }]),
+  ENABLED_SOURCES.map((s) => [s.code, { org: s.org, name: s.name, orgType: s.orgType }]),
 )
 
 const attStmt = db.prepare(
@@ -86,7 +93,7 @@ const index = docs.map((d) => {
       sourceCode: d.source_code,
       org: org?.org ?? d.source_code,
       sourceName: org?.name ?? d.source_code,
-      ownership: org?.ownership ?? null,
+      ownership: d.ownership ?? ownershipOf(org?.org ?? ''),
       isNursing: d.is_nursing === 1,
       attachments: attachments.map((a) => ({
         name: a.name,
@@ -109,7 +116,7 @@ const index = docs.map((d) => {
     sourceCode: d.source_code,
     org: org?.org ?? d.source_code,
     orgType: org?.orgType ?? 'college',
-    ownership: org?.ownership ?? null,
+    ownership: d.ownership ?? ownershipOf(org?.org ?? ''),
     isNursing: d.is_nursing === 1,
     bodySource: d.body_source,
     bodyLength: body.length,
@@ -139,7 +146,7 @@ writeFileSync(
           name: s.name,
           org: s.org,
           orgType: s.orgType,
-          ownership: s.ownership ?? null,
+          ownership: ownershipOf(s.org),
           listUrl: s.listUrl,
           lastOkAt: row?.last_ok_at ?? null,
           lastError: row?.last_error ?? null,
