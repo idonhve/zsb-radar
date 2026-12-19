@@ -20,6 +20,8 @@ export interface MailConfig {
   from: string
   fromName: string
   to: string[]
+  /** 看板里的推送开关；关掉时只允许发测试邮件 */
+  enabled: boolean
   /** 看板里点了「发送测试邮件」，本次先发一封测试信 */
   testRequested: boolean
   /** 有值时，发送结果会回报给看板 */
@@ -212,7 +214,8 @@ async function readRemoteMailConfig(key: string): Promise<RemoteResult> {
       testRequestedAt?: string | null
     }
 
-    if (!data.enabled) return { state: 'off' }
+    // 关掉推送时仍允许发测试邮件，方便先验证配置
+    if (!data.enabled && !data.testRequestedAt) return { state: 'off' }
 
     const to = (data.recipients || []).filter(Boolean)
     if (!data.user || !data.pass || to.length === 0) {
@@ -229,6 +232,7 @@ async function readRemoteMailConfig(key: string): Promise<RemoteResult> {
         from: data.user,
         fromName: data.fromName || '护理专升本雷达',
         to,
+        enabled: !!data.enabled,
         testRequested: !!data.testRequestedAt,
         workerUrl: base,
         feedKey: key,
@@ -250,6 +254,7 @@ function readEnvMailConfig(): MailConfig | null {
     from: MAIL_FROM ?? SMTP_USER,
     fromName: '护理专升本雷达',
     to: MAIL_TO.split(',').map((s) => s.trim()).filter(Boolean),
+    enabled: true,
     testRequested: false,
   }
 }

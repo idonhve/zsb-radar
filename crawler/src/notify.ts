@@ -77,6 +77,11 @@ if (config.testRequested) {
   }
 }
 
+if (!config.enabled) {
+  console.log('看板里的「有新公告时发邮件」是关闭状态，本次只处理测试邮件。')
+  process.exit(0)
+}
+
 if (payload.docs.length === 0 && payload.versions.length === 0) {
   console.log(`最近 ${hours} 小时内没有需要推送的内容。`)
   process.exit(0)
