@@ -176,6 +176,13 @@ type RemoteResult =
   | { state: 'off' }
   | { state: 'fail'; message: string }
 
+/** 最近一次读配置失败的原因，供 CLI 回报给看板 */
+let lastConfigError = ''
+
+export function mailConfigError(): string {
+  return lastConfigError
+}
+
 /**
  * 优先读看板里维护的配置（D1），失败时回退到 SMTP_* 环境变量。
  * 看板里明确关掉推送时不再回退，避免用户关了还收到信。
@@ -185,7 +192,10 @@ export async function readMailConfig(): Promise<MailConfig | null> {
   if (key) {
     const remote = await readRemoteMailConfig(key)
     if (remote.state === 'ok') return remote.config
-    if (remote.state === 'fail') console.warn(`看板邮件配置不可用，改用环境变量：${remote.message}`)
+    if (remote.state === 'fail') {
+      lastConfigError = remote.message
+      console.warn(`看板邮件配置不可用，改用环境变量：${remote.message}`)
+    }
     if (remote.state === 'off') return null
   }
   return readEnvMailConfig()
@@ -210,6 +220,7 @@ async function readRemoteMailConfig(key: string): Promise<RemoteResult> {
       user?: string
       pass?: string
       fromName?: string
+      missing?: string[]
       recipients?: string[]
       testRequestedAt?: string | null
     }
@@ -219,7 +230,14 @@ async function readRemoteMailConfig(key: string): Promise<RemoteResult> {
 
     const to = (data.recipients || []).filter(Boolean)
     if (!data.user || !data.pass || to.length === 0) {
-      return { state: 'fail', message: '看板里的发件邮箱、授权码或收件人还没填完' }
+      const missing = data.missing?.length
+        ? data.missing
+        : [
+            ...(!data.user ? ['发件邮箱'] : []),
+            ...(!data.pass ? ['授权码'] : []),
+            ...(to.length === 0 ? ['收件人'] : []),
+          ]
+      return { state: 'fail', message: `看板里还缺：${missing.join('、')}` }
     }
 
     return {
@@ -333,8 +351,25 @@ export async function reportSend(
   patch: { count?: number; test?: boolean; error?: string },
 ): Promise<void> {
   if (!config.workerUrl || !config.feedKey) return
+  await reportWith(config.workerUrl, config.feedKey, patch)
+}
+
+/**
+ * 配置本身不完整时也要回报，否则看板只会显示「还没推送过」，
+ * 用户根本看不出是发件邮箱/授权码/收件人没填。
+ */
+export async function reportMailIssue(key: string, message: string): Promise<void> {
+  const base = (process.env.ZSB_WORKER_URL || DEFAULT_WORKER).replace(/\/$/, '')
+  await reportWith(base, key, { error: message })
+}
+
+async function reportWith(
+  base: string,
+  key: string,
+  patch: { count?: number; test?: boolean; error?: string },
+): Promise<void> {
   try {
-    await fetch(`${config.workerUrl}/api/mail/report?key=${encodeURIComponent(config.feedKey)}`, {
+    await fetch(`${base}/api/mail/report?key=${encodeURIComponent(key)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...patch, sentAt: new Date().toISOString() }),

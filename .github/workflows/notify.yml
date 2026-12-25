@@ -1,0 +1,41 @@
+name: 发送测试邮件
+
+# 看板上点「发送测试邮件」时，Worker 会用 workflow_dispatch 立刻触发这个任务，
+# 不用等 30 分钟一次的定时抓取。也可以在 Actions 页面手动 Run workflow。
+on:
+  workflow_dispatch:
+
+# 和抓取任务分开排队，互不影响
+concurrency:
+  group: notify
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TZ: Asia/Shanghai
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: crawler/package-lock.json
+
+      - name: 安装依赖
+        working-directory: crawler
+        run: npm ci
+
+      # 只读看板里的配置并发送排队中的测试邮件，不碰共享数据库
+      - name: 发送测试邮件
+        working-directory: crawler
+        env:
+          ZSB_MAIL_KEY: ${{ secrets.ZSB_MAIL_KEY }}
+        run: npm run notify

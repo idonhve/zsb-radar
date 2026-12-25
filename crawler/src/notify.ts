@@ -4,7 +4,9 @@ import {
   buildSubject,
   buildText,
   collectPending,
+  mailConfigError,
   readMailConfig,
+  reportMailIssue,
   reportSend,
   sendMail,
   sendTestMail,
@@ -56,6 +58,9 @@ const config = await readMailConfig()
 
 if (!config) {
   console.log('\n没有可用的邮件配置（看板里没开、没填完整，或没配 SMTP 环境变量）。')
+  // 配置缺失的原因写回看板，否则用户只看到「还没推送过」，不知道缺哪一项
+  const key = (process.env.ZSB_MAIL_KEY || '').trim()
+  if (key && mailConfigError()) await reportMailIssue(key, mailConfigError())
   if (payload.docs.length || payload.versions.length) {
     console.log(`待推送：新增 ${payload.docs.length} 条，变更 ${payload.versions.length} 条，以下只打印不发送：\n`)
     console.log(buildText(payload))

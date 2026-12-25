@@ -11,6 +11,8 @@ database_id = "1d5718db-f55f-4e4b-9d7c-3dd77a29c6dc"
 [vars]
 # 允许哪些页面跨域上报（本地预览 + 线上 Pages）
 ALLOWED_ORIGINS = "https://idonhve.github.io,http://localhost:5173,http://127.0.0.1:5173"
+# 点「发送测试邮件」时立刻触发的仓库；GH_TOKEN 用 `wrangler secret put` 存
+GH_REPO = "idonhve/zsb-radar"
 
 [observability]
 enabled = true

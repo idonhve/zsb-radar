@@ -289,6 +289,31 @@ function flashMail(text, isErr) {
   }, 6000)
 }
 
+/** 点了测试邮件后轮询发送结果。立刻触发时 10 秒一问，排队时 30 秒一问 */
+let mailPollTimer = null
+function pollMailResult(before, fast) {
+  clearInterval(mailPollTimer)
+  const step = fast ? 10_000 : 30_000
+  const maxTries = fast ? 18 : 10
+  let tries = 0
+  mailPollTimer = setInterval(async () => {
+    tries++
+    try {
+      const data = await api('/api/mail')
+      renderMail(data)
+      const settled = data.lastError || data.lastSentAt !== (before && before.lastSentAt)
+      if (settled || tries >= maxTries) {
+        clearInterval(mailPollTimer)
+        if (data.lastError) flashMail(`发送失败：${data.lastError}`, true)
+        else if (settled) flashMail('测试邮件已发出，去收件箱看看')
+        else flashMail('还没等到结果，过一会儿刷新看板再看一眼')
+      }
+    } catch {
+      clearInterval(mailPollTimer)
+    }
+  }, step)
+}
+
 function renderMail(data) {
   mailData = data
 
@@ -302,11 +327,20 @@ function renderMail(data) {
 
   const status = $('#mail-status')
   status.classList.remove('err')
+  const missing = data.missing || []
   if (data.lastError) {
     status.textContent = `上次发送失败：${data.lastError}`
     status.classList.add('err')
+  } else if (missing.length) {
+    status.textContent = `还缺：${missing.join('、')}`
+    status.classList.add('err')
+  } else if (data.testRequestedAt) {
+    status.textContent = '测试邮件已排队，云端下一次抓取时发出（约 30 分钟内）'
   } else if (data.lastSentAt) {
-    status.textContent = `上次推送 ${fmtTime(data.lastSentAt).slice(5, 16)} · ${data.lastSentCount ?? 0} 条`
+    const when = fmtTime(data.lastSentAt).slice(5, 16)
+    status.textContent = data.lastSentCount
+      ? `上次推送 ${when} · ${data.lastSentCount} 条`
+      : `上次测试邮件 ${when} 已发出`
   } else {
     status.textContent = '还没推送过'
   }
@@ -436,8 +470,20 @@ function bind() {
 
   $('#mail-test').addEventListener('click', async () => {
     try {
-      await api('/api/mail/test', { method: 'POST' })
-      flashMail('已排队：云端下一次抓取（约 30 分钟内）会发出测试邮件')
+      // 先把当前填的内容存下来，避免用户只点了「发送测试邮件」却没点「保存」
+      await saveMail()
+      const missing = (mailData && mailData.missing) || []
+      if (missing.length) throw new Error(`还缺：${missing.join('、')}`)
+
+      const before = mailData
+      const res = await api('/api/mail/test', { method: 'POST' })
+      if (res.dispatched) {
+        flashMail('已触发云端发送，约 1 分钟到，稍等…')
+        pollMailResult(before, true)
+      } else {
+        flashMail('已排队，云端下一次抓取（约 30 分钟内）会发出测试邮件')
+        pollMailResult(before, false)
+      }
     } catch (err) {
       flashMail(err.message, true)
     }

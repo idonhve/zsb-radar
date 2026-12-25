@@ -298,6 +298,14 @@ async function mailState(env, row) {
     'SELECT email, created_at FROM mail_recipients ORDER BY created_at',
   ).all()
 
+  const list = (recipients.results || []).map((r) => ({ email: r.email, createdAt: r.created_at }))
+
+  // 缺哪一项就明说，否则看板只会显示「没推送过」，用户不知道是配置没存上
+  const missing = []
+  if (!row.user) missing.push('发件邮箱')
+  if (!row.pass) missing.push('授权码')
+  if (list.length === 0) missing.push('收件人')
+
   return {
     enabled: !!row.enabled,
     host: row.host,
@@ -305,13 +313,14 @@ async function mailState(env, row) {
     user: row.user,
     fromName: row.from_name,
     hasPass: !!row.pass,
+    missing,
     feedKey: row.feed_key,
     testRequestedAt: row.test_requested_at,
     lastSentAt: row.last_sent_at,
     lastSentCount: row.last_sent_count,
     lastError: row.last_error,
     updatedAt: row.updated_at,
-    recipients: (recipients.results || []).map((r) => ({ email: r.email, createdAt: r.created_at })),
+    recipients: list,
   }
 }
 
@@ -336,7 +345,8 @@ async function mailPut(request, env, cors) {
   const nextPass = body.clearPass ? '' : pass || row.pass
   await env.DB.prepare(
     `UPDATE mail_settings
-     SET enabled = ?1, host = ?2, port = ?3, user = ?4, pass = ?5, from_name = ?6, updated_at = ?7
+     SET enabled = ?1, host = ?2, port = ?3, user = ?4, pass = ?5, from_name = ?6,
+         updated_at = ?7, last_error = NULL
      WHERE id = 1`,
   )
     .bind(enabled, host, port, user, nextPass, fromName, now)
@@ -382,8 +392,44 @@ async function mailRequestTest(request, env, cors) {
 
   await ensureMailRow(env)
   const now = new Date().toISOString()
-  await env.DB.prepare('UPDATE mail_settings SET test_requested_at = ?1 WHERE id = 1').bind(now).run()
-  return json({ ok: true, queuedAt: now }, cors)
+  // 顺手清掉上次的失败信息，否则前端轮询会把旧错误当成这次的结果
+  await env.DB.prepare(
+    'UPDATE mail_settings SET test_requested_at = ?1, last_error = NULL WHERE id = 1',
+  )
+    .bind(now)
+    .run()
+
+  const dispatched = await dispatchNotify(env)
+  return json({ ok: true, queuedAt: now, dispatched }, cors)
+}
+
+/**
+ * 立刻触发云端发信任务，不用等 30 分钟一次的定时抓取。
+ * 没配 GH_TOKEN / GH_REPO 时返回 false，前端会退回「已排队」的说法。
+ */
+async function dispatchNotify(env) {
+  const token = env.GH_TOKEN || ''
+  const repo = env.GH_REPO || ''
+  if (!token || !repo) return false
+
+  try {
+    const res = await fetch(
+      `https://api.github.com/repos/${repo}/actions/workflows/notify.yml/dispatches`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/vnd.github+json',
+          'User-Agent': 'zsb-radar-worker',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ ref: 'main' }),
+      },
+    )
+    return res.ok
+  } catch {
+    return false
+  }
 }
 
 /** 爬虫用：带 key 才能读到授权码和收件人 */
@@ -401,6 +447,12 @@ async function mailFeed(request, env, cors) {
     'SELECT email FROM mail_recipients ORDER BY created_at',
   ).all()
 
+  const to = (recipients.results || []).map((r) => r.email)
+  const missing = []
+  if (!row.user) missing.push('发件邮箱')
+  if (!row.pass) missing.push('授权码')
+  if (to.length === 0) missing.push('收件人')
+
   return json(
     {
       enabled: !!row.enabled,
@@ -410,7 +462,8 @@ async function mailFeed(request, env, cors) {
       pass: row.pass,
       fromName: row.from_name,
       testRequestedAt: row.test_requested_at,
-      recipients: (recipients.results || []).map((r) => r.email),
+      missing,
+      recipients: to,
     },
     cors,
   )
@@ -431,8 +484,14 @@ async function mailReport(request, env, cors) {
   const count = Number(body.count) || 0
 
   if (error) {
-    await env.DB.prepare('UPDATE mail_settings SET last_error = ?1 WHERE id = 1')
-      .bind(error)
+    // 失败的测试也要清掉排队标记，否则每轮抓取都会重发同一封
+    await env.DB.prepare(
+      `UPDATE mail_settings
+       SET last_error = ?1,
+           test_requested_at = CASE WHEN ?2 = 1 THEN NULL ELSE test_requested_at END
+       WHERE id = 1`,
+    )
+      .bind(error, body.test ? 1 : 0)
       .run()
   } else {
     await env.DB.prepare(
