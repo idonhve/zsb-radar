@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>护理专升本雷达 · 广东</title>
+  <meta name="description" content="广东省护理专升本官方信息监听：省考试院与 10 所招生院校官网公告，自动去重与变更追踪。">
+  <link rel="stylesheet" href="./style.css?v=e74b316f">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="prompt">护</span>
+    <div class="brand-text">
+      <span class="brand-name">护理专升本雷达</span>
+      <span class="brand-sub">广东省 · 官方源监听</span>
+    </div>
+  </div>
+  <div class="stats" id="stats"></div>
+</header>
+
+<main class="layout">
+
+  <aside class="filters">
+    <div class="filter-block">
+      <label class="filter-label" for="q">检索</label>
+      <input id="q" class="search" type="search" placeholder="标题 / 正文关键词" autocomplete="off">
+    </div>
+
+    <div class="filter-block">
+      <div class="filter-label">只看</div>
+      <label class="check"><input type="checkbox" id="only-nursing"> 护理相关</label>
+      <label class="check"><input type="checkbox" id="only-change"> 有过变更</label>
+      <label class="check"><input type="checkbox" id="only-attach"> 带附件</label>
+    </div>
+
+    <div class="filter-block">
+      <div class="filter-label">办学性质</div>
+      <div id="own-filter">
+        <label class="check"><input type="checkbox" data-own="public" checked> 公办</label>
+        <label class="check"><input type="checkbox" data-own="private" checked> 民办</label>
+      </div>
+    </div>
+
+    <div class="filter-block">
+      <div class="filter-label">
+        信息源
+        <button class="link-btn" id="reset-sources">全选</button>
+      </div>
+      <div id="source-list" class="source-list"></div>
+    </div>
+  </aside>
+
+  <section class="list-pane">
+    <div class="list-head">
+      <div>
+        <span class="list-title">公告</span>
+        <span id="result-count" class="list-count">—</span>
+      </div>
+      <button type="button" class="link-btn" id="toggle-sort">时间 ↓</button>
+    </div>
+    <div id="doc-list" class="doc-list">
+      <div class="loading">加载中…</div>
+    </div>
+    <div class="pager" id="pager" hidden>
+      <span class="pager-info" id="pager-info"></span>
+      <div class="pager-nav">
+        <button type="button" class="page-btn" id="page-prev">‹ 上一页</button>
+        <span class="pager-pos" id="pager-pos"></span>
+        <button type="button" class="page-btn" id="page-next">下一页 ›</button>
+      </div>
+    </div>
+  </section>
+
+  <aside class="detail-pane" id="detail-pane">
+    <div class="detail-empty">
+      <div class="empty-mark">◎</div>
+      <p>选择一条公告</p>
+      <span>正文、附件与变更记录会显示在这里</span>
+    </div>
+  </aside>
+
+</main>
+
+<script src="./config.js?v=e74b316f"></script>
+<script src="./app.js?v=e74b316f"></script>
+</body>
+</html>
